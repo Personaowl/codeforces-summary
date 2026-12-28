@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#bfe8ff" />
+    <meta
+      name="description"
+      content="输入 Codeforces Handle，和猫头鹰列车长一起翻阅你的年度算法手记，收藏这一年的比赛、刷题与成长。"
+    />
+    <title>算法手记 · Codeforces 年度报告</title>
+    <link rel="icon" href="./assets/train.svg" />
+    <link rel="preload" href="./assets/kuaile.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" as="image" href="./assets/coast.webp" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="person" viewBox="0 0 24 24">
+        <circle cx="12" cy="7" r="4" />
+        <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
+      </symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+      </symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="music" viewBox="0 0 24 24">
+        <path d="M9 18V6l12-3v12M9 10l12-3" />
+        <ellipse cx="5.8" cy="18" rx="3.2" ry="2.6" fill="currentColor" />
+        <ellipse cx="17.8" cy="15" rx="3.2" ry="2.6" fill="currentColor" />
+      </symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9 9a3 3 0 1 1 5 2.3q-2 1-2 2.5M12 17h.01" />
+      </symbol>
+      <symbol id="plane" viewBox="0 0 24 24"><path d="m2 10 20-8-7 20-4-9-9-3ZM11 13 22 2" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="list" viewBox="0 0 24 24">
+        <path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1" />
+      </symbol>
+    </svg>
+    <div class="land" aria-hidden="true"></div>
+    <div id="glints" aria-hidden="true"></div>
+    <header>
+      <button id="home" aria-label="Codeforces 年度报告首页">
+        <span class="bars"><i></i><i></i><i></i></span>Codeforces
+      </button>
+      <div class="tools">
+        <button class="round" id="sound" aria-label="播放音乐" title="播放音乐" aria-pressed="false">
+          <svg><use href="#music" /></svg>
+        </button>
+        <button class="round" id="infoBtn" aria-label="关于报告" title="关于报告">
+          <svg><use href="#info" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="cover">
+      <section class="intro">
+        <div class="eyebrow"><i></i><span id="edition"></span> 年度报告<i></i></div>
+        <h1 aria-label="算法手记">
+          <span>算</span><span>法</span><span>手</span><span>记</span>
+          <svg class="swoosh" viewBox="0 0 410 32" aria-hidden="true">
+            <path fill="#ffb52d" stroke="none" d="M4 28Q128 -8 399 10Q300 9 250 16L275 17Q106 22 4 28" />
+          </svg>
+          <svg class="rays" viewBox="0 0 52 54" aria-hidden="true">
+            <path d="M6 23 13 4M21 30 43 14M28 45 47 43" />
+          </svg>
+        </h1>
+        <p class="subtitle">这一年，你和代码走过了多远？</p>
+        <form id="travel" novalidate>
+          <div class="fields">
+            <svg><use href="#person" /></svg>
+            <input
+              id="handle"
+              aria-label="Codeforces Handle"
+              placeholder="输入 Codeforces Handle"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              autocapitalize="off"
+              maxlength="64"
+              required
+              aria-describedby="error"
+            />
+            <label class="yearBox"
+              ><select id="year" aria-label="报告年份"></select
+              ><svg><use href="#chevron" /></svg
+            ></label>
+          </div>
+          <div id="error" role="alert" hidden></div>
+          <button class="primary" type="submit">
+            开启年度旅程 <svg><use href="#plane" /></svg>
+          </button>
+          <button type="button" class="sample" id="demo">
+            <svg><use href="#book" /></svg>先看示例报告<svg><use href="#chevron" /></svg>
+          </button>
+        </form>
+        <div id="loading" role="status" hidden>
+          <div class="track"><img src="./assets/train.svg" alt="" /></div>
+          <p></p>
+          <button id="cancel">取消</button>
+        </div>
+      </section>
+    </main>
+    <main id="reader" hidden>
+      <article id="spread"></article>
+      <nav aria-label="翻页">
+        <button id="prev" class="round" aria-label="上一页">
+          <svg><use href="#next" /></svg>
+        </button>
+        <button id="menu" aria-label="打开目录">
+          <svg><use href="#list" /></svg><span></span>
+        </button>
+        <button id="nextPage" class="round" aria-label="下一页">
+          <svg><use href="#next" /></svg>
+        </button>
+      </nav>
+    </main>
+    <dialog id="popup" aria-labelledby="dialogTitle">
+      <div class="modalHead">
+        <h2 id="dialogTitle"></h2>
+        <button class="round" aria-label="关闭" id="dismiss">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <div id="contents"></div>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+    <audio preload="none" src="./assets/journey.mp3" loop></audio>
+    <noscript>请开启 JavaScript 后翻阅你的算法手记。</noscript>
+  </body>
+</html>
