@@ -25,8 +25,17 @@ export async function poster(d) {
   print('算法手记', 48, 246, 112, ink, true)
   print(d.year + '  /  年度报告', 60, 321, 42)
   ctx.textAlign = 'center'
-  print((d.demo ? '示例 · ' : '') + d.handle, 540, 746, 72, red)
-  print('谢谢你，又陪我走过了一年。', 540, 829, 39, ink, true)
+  print(d.handle, 540, 746, 72, red)
+  print(
+    d.harvest.length > 1
+      ? `单日最多通过 ${d.harvest.length} 题　·　一次通过 ${d.clean.length} 题`
+      : '下一站，也一起出发吧。',
+    540,
+    829,
+    39,
+    ink,
+    true,
+  )
   const values = [
     [d.total, '提交次数'],
     [d.solved.length, '通过题数'],

@@ -20,6 +20,26 @@ const short = {
 }
 const label = (v) => short[v] || esc(v)
 const pad = (n) => String(n).padStart(2, '0')
+const duration = (s) =>
+  s >= 86400
+    ? Math.floor(s / 86400) +
+      ' 天' +
+      (s % 86400 >= 3600 ? ' ' + Math.floor((s % 86400) / 3600) + ' 小时' : '')
+    : [
+        s >= 3600 ? Math.floor(s / 3600) + ' 小时' : '',
+        s % 3600 >= 60 ? Math.floor((s % 3600) / 60) + ' 分' : '',
+        s % 60 || !s ? (s % 60) + ' 秒' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+const dial = (ratio, text, caption) => `<div class="dial">
+  <svg viewBox="0 0 220 220" aria-hidden="true">
+    <circle cx="110" cy="110" r="95" stroke="#e4e9dd"/>
+    <circle cx="110" cy="110" r="95" stroke="currentColor" pathLength="100" stroke-dasharray="${100 * ratio} 100" />
+  </svg><div><b>${text}</b><span>${caption}</span></div></div>`
+function ticket(title, items, footer) {
+  return `<div class="ticket"><div>${title}</div>${items.map(([left, right], i) => `<p style="--order:${i}"><b>${left}</b><span>${right}</span></p>`).join('')}<small>${footer}</small></div>`
+}
 const rate = (a, b) => ((100 * a) / b).toFixed(1) + '%'
 const stats = (items) =>
   '<dl>' + items.map(([v, t]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('') + '</dl>'
@@ -54,7 +74,9 @@ function curve(d) {
     <svg viewBox="0 0 460 170" role="img" aria-label="评分从 ${d.initial} 变为 ${d.end}">
     <path fill="currentColor" opacity=".1" stroke="none" d="M10 165 L${line} L450 165 Z"/>
     <polyline points="${line}" pathLength="1" stroke-width="4"/>
-    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${points.length > 50 ? 2 : 5}" fill="white"><title>${values[i]}</title></circle>`).join('')}</svg></div>`
+    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${points.length > 50 ? 2 : 5}" fill="white"><title>${values[i]}</title></circle>`).join('')}</svg>
+    <input aria-label="沿着评分曲线回看比赛" type="range" min="0" max="${values.length - 1}" value="${values.length - 1}">
+    <output></output></div>`
 }
 function ranking(list) {
   return `<div class="ranking">${list
@@ -142,7 +164,7 @@ export function chapters(d) {
   }
   function problem(p) {
     const text = esc(p.name)
-    if (!d.demo && Number.isInteger(p.contest) && /^[A-Za-z0-9]+$/.test(p.index)) {
+    if (Number.isInteger(p.contest) && /^[A-Za-z0-9]+$/.test(p.index)) {
       return link((p.contest >= 100000 ? 'gym/' : 'contest/') + p.contest + '/problem/' + p.index, text)
     }
     return text
@@ -197,6 +219,37 @@ export function chapters(d) {
       ac ? () => rows(solved.map((p) => [problem(p), date(p.ac)])) : null,
     )
   }
+  if (d.harvest.length >= 2) {
+    const group = d.harvest,
+      firstAC = group[0],
+      lastAC = group.at(-1)
+    const picks = group.length > 4 ? [firstAC, group[1], lastAC] : group
+    add(
+      '满载而归',
+      `${date(firstAC.ac)}，<br>一天解出 <em>${group.length}</em> 题。`,
+      `<p>按年内首次通过的日期算，这一天收获最多。${clock(firstAC.ac)}，第一道是 ${problem(firstAC)}。</p>
+      <p>到 ${clock(lastAC.ac)}，你又把 ${problem(lastAC)} 收进了行囊。</p>`,
+      ticket(
+        '当日车票　/　' + date(firstAC.ac),
+        picks.map((q) => [clock(q.ac), esc(q.name)]),
+        group.length > 4 ? '节选自当天的 ' + group.length + ' 道题' : '按本年度首次 AC 时间排列',
+      ),
+      '查看当天的题目',
+      () => rows(group.map((q) => [problem(q), clock(q.ac)])),
+    )
+  }
+  if (d.clean.length && solved.length >= 2) {
+    const hardest = d.clean.reduce((a, b) => ((b.level || 0) > (a.level || 0) ? b : a))
+    add(
+      '一发命中',
+      `有 <em>${d.clean.length}</em> 道题，<br>一次就过了。`,
+      `<p>这一年你解出了 ${solved.length} 道题。其中 <strong>${rate(d.clean.length,solved.length)}</strong> 的题，第一次提交就亮了绿灯。</p>
+      <p>${hardest.level ? `其中难度最高的是 ${problem(hardest)}，难度 <strong>${hardest.level}</strong>。` : `第一道是 ${date(hardest.ac)} 的 ${problem(hardest)}。`}</p>`,
+      dial(d.clean.length / solved.length, rate(d.clean.length, solved.length), '年内首投通过占比'),
+      '查看一次通过的题目',
+      () => rows(d.clean.map((q) => [problem(q), date(q.ac)])),
+    )
+  }
   if (p && p.attempts.length > 1) {
     const errors = p.attempts.slice(0, -1)
     const kinds = [...new Set(errors)].map(
@@ -209,11 +262,34 @@ export function chapters(d) {
       <p>${date(p.ac)} ${clock(p.ac)}，这一串记录最后，终于出现了 <strong>AC</strong>。</p>`,
       `<div class="verdicts">${p.attempts
         .slice(-12)
-        .map((v) => `<span class="${v === 'OK' ? 'green' : ''}">${label(v)}</span>`)
+        .map(
+          (v, i) => `<span style="--order:${i}" class="${v === 'OK' ? 'green' : ''}">${label(v)}</span>`,
+        )
         .join('')}</div>`,
       '查看尝试记录',
       () =>
         '<p>' + kinds.join('、') + '</p>' + rows(p.attempts.map((v, i) => [`第 ${i + 1} 次`, label(v)])),
+    )
+  }
+  if (d.returns.length && d.returns[0].ac - d.returns[0].time >= 86400) {
+    const q = d.returns[0]
+    add(
+      '再见，老朋友',
+      `隔了 <em>${Math.floor((q.ac - q.time) / 86400)}</em> 天，<br>你又回来了。`,
+      `<p>${date(q.time)}，你第一次在今年提交了 ${problem(q)}。那次的结果是 ${label(q.attempts[0])}。</p>
+      <p>到了 ${date(q.ac)}，你终于通过了它。从第一次提交到通过，这道题在今年等得最久。</p>`,
+      ticket(
+        '往返车票　/　' + d.year,
+        [
+          [date(q.time), clock(q.time) + ' · ' + label(q.attempts[0])],
+          [date(q.ac), clock(q.ac) + ' · AC'],
+        ],
+        '两次提交相隔 ' + duration(q.ac - q.time),
+      ),
+      '查看跨天通过的题目',
+      () =>
+        '<p>按年内首次提交到首次通过的时间间隔排序，包含中间的休息时间。</p>' +
+        rows(d.returns.map((q) => [problem(q), duration(q.ac - q.time)])),
     )
   }
   if (d.tags.length) {
@@ -245,6 +321,20 @@ export function chapters(d) {
         ),
     )
   }
+  if (d.starts.length) {
+    const quick = d.starts[0]
+    const raceName = (s) => rounds.find((r) => r.contest === s.contest)?.name || 'Contest ' + s.contest
+    add(
+      '开场冲刺',
+      `开赛后 <em>${duration(quick.elapsed)}</em>，<br>第一题，过了！`,
+      `<p>${date(quick.time)}，在 ${esc(raceName(quick))} 上，${problem(quick)} 帮你拿下了今年最快的一次开场 AC。</p><p>今年有 <strong>${d.starts.length}</strong> 场比赛留下了正式参赛时的通过记录，其中 ${d.starts.filter((s) => s.elapsed < 300).length} 场在前 5 分钟就有了收获。</p>`,
+      `<div class="stopwatch"><small>FIRST AC　 /　 ${d.year}</small><b>${[Math.floor(quick.elapsed / 3600), Math.floor((quick.elapsed % 3600) / 60), quick.elapsed % 60].map(pad).join(':')}</b><span>时　 /　 分　 /　 秒</span></div>`,
+      '查看开场用时',
+      () =>
+        '<p>每场取年内正式参赛提交中最早的 AC，按开赛后经过的时间排序，包含团队参赛。</p>' +
+        rows(d.starts.map((s) => [esc(raceName(s)) + ' · ' + problem(s), duration(s.elapsed)])),
+    )
+  }
   if (rounds.length) {
     const gain = best.rating - best.old
     add(
@@ -262,9 +352,7 @@ export function chapters(d) {
       () =>
         rows(
           rounds.map((r) => [
-            date(r.time) +
-              ' · ' +
-              (d.demo ? esc(r.name) : link('contest/' + Number(r.contest), esc(r.name))),
+            date(r.time) + ' · ' + link('contest/' + Number(r.contest), esc(r.name)) + ' · #' + r.rank,
             r.rating + ' (' + diff(r.rating - r.old) + ')',
           ]),
         ),
@@ -283,10 +371,27 @@ export function chapters(d) {
         rows(d.hours.map((n, i) => [pad(i) + ':00 – ' + pad(i) + ':59', n + ' 次'])),
     )
   }
+  if (d.waiting.length) {
+    const q = d.waiting[0]
+    add(
+      '未完待续',
+      `留了 <em>${d.waiting.length}</em> 张书签，<br>给下一次灵感。`,
+      `<p>这几页还折着角。${d.year} 年，你试过这些题，还没等到当年的绿灯。</p><p>还记得 ${problem(q)} 吗？${q.attempts.length > 1 ? '你试了 ' + q.attempts.length + ' 次，最后一次是 ' : '你在 '}${date(q.lastTry)}${q.attempts.length > 1 ? '。' : '提交过一次。'}也许今天再看，会有不同的想法。</p>`,
+      ticket(
+        '留给下次的题目',
+        d.waiting.slice(0, 3).map((q) => [q.attempts.length + ' 次', esc(q.name)]),
+        '按年内提交次数排列',
+      ),
+      '查看全部书签',
+      () =>
+        '<p>只看所选年份，其他年份可能已经通过。点击题名可回到 Codeforces。</p>' +
+        rows(d.waiting.map((q) => [problem(q), q.attempts.length + ' 次'])),
+    )
+  }
   add(
     '寄往明年',
     `写给 <em>${d.year + 1}</em> 年的你。`,
-    `<p>${d.last ? `手记暂时停在 ${date(d.last.time)} ${clock(d.last.time)}，最后一行写着「${problem(d.last)}」。` : '这一页还留着大片空白，足够写下一个新故事。'}</p><p>愿你记得解出一道好题时，那个忍不住笑出来的自己。下一站，见！</p>` +
+    `<p>${d.last ? `手记暂时停在 ${date(d.last.time)} ${clock(d.last.time)}，最后一行写着「${problem(d.last)}」。` : '这一页还留着大片空白，足够写下一个新故事。'}</p><p>${d.retries.length ? `如果明年又遇到难题，记得今年的你曾把 <strong>${d.retries.length}</strong> 道没能一次通过的题，写成了 Accepted。` : '愿你常常遇见好题，也给自己留一点看风景的时间。'}下一站，见！</p>` +
       `<div class="actions"><button class="primary" data-action="poster">保存年度海报</button>${button('share', '复制链接')}${button('restart', '重新出发')}</div>`,
     picture(3, '来自猫头鹰列车长的信'),
   )

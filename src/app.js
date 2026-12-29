@@ -1,6 +1,6 @@
-import { currentYear, validHandle, summarize, example } from './data.js'
+import { currentYear, validHandle, summarize, date } from './data.js'
 import { load, clearCache } from './api.js'
-import { chapters, esc } from './story.js'
+import { chapters } from './story.js'
 import { poster } from './poster.js'
 
 const $ = (s) => document.querySelector(s)
@@ -48,11 +48,11 @@ popup.onclick = (e) => {
 $('#infoBtn').onclick = () =>
   modal(
     '关于这趟旅程',
-    `<p>输入公开的 Codeforces 用户名，选择年份，猫头鹰列车长就会为你装订一本算法手记。无需登录。示例报告使用虚构数据。</p>
+    `<p>输入公开的 Codeforces 用户名，选择年份，猫头鹰列车长就会为你装订一本算法手记。无需登录。</p>
   <h3>怎样翻阅</h3><p>左右滑动，按方向键，或使用下方的翻页按钮。点击页码可跳到任意一站，在最后一页保存海报。</p>
   <h3>数字从哪里来</h3><p>浏览器直接读取 <a href="https://codeforces.com/apiHelp/methods" target="_blank" rel="noopener">Codeforces 公开 API</a>。按北京时间自然年统计，计分赛按评分更新时间归年。通过题数按当年题目去重，包含以前做过的题。尝试次数只算当年首次通过前的记录，含通过那一次。题目可有多个标签。</p>
   <p>当年报告缓存 15 分钟，往年缓存 24 小时。分享链接包含用户名和年份。本站为非官方项目。</p>
-  <div class="actions"><button class="link" data-action="clear">清除本地缓存</button>${book && !book.demo ? '<button class="link" data-action="refresh">刷新数据</button>' : ''}</div>`,
+  <div class="actions"><button class="link" data-action="clear">清除本地缓存</button>${book ? '<button class="link" data-action="refresh">刷新数据</button>' : ''}</div>`,
   )
 audio.volume = 0.32
 $('#sound').onclick = async () => {
@@ -82,16 +82,20 @@ function urlFor(d) {
   url.search = ''
   url.hash = ''
   if (d) {
-    url.searchParams.set(d.demo ? 'demo' : 'handle', d.demo ? '1' : d.handle)
+    url.searchParams.set('handle', d.handle)
     url.searchParams.set('year', d.year)
   }
   return url
 }
 function home() {
+  $('#toast').hidden = true
   active?.abort()
   active = null
   busy(false)
   book = null
+  pages = []
+  current = 0
+  $('#spread').replaceChildren()
   popup.close()
   $('#error').hidden = true
   document.body.className = ''
@@ -111,21 +115,21 @@ function fail(message) {
   handle.focus()
 }
 handle.oninput = () => ($('#error').hidden = true)
-async function openBook(demo = false, refresh = false) {
+async function openBook(refresh = false) {
   const h = handle.value.trim(),
     y = Number(year.value)
-  if (!demo && !validHandle(h))
-    return fail('请输入正确的 Handle，只能包含英文、数字、点、下划线和短横线。')
+  if (!validHandle(h)) return fail('请输入正确的 Handle，只能包含英文、数字、点、下划线和短横线。')
   const controller = (active = new AbortController())
+  const postcard = new Image()
+  postcard.src = './assets/stops.webp'
   $('#error').hidden = true
   busy(true)
   try {
-    const data = demo
-      ? example(y)
-      : await load(h, y, controller.signal, (t) => ($('#loading p').textContent = t), refresh)
+    const data = await load(h, y, controller.signal, (t) => ($('#loading p').textContent = t), refresh)
     if (controller !== active) return
     book = summarize(data)
     pages = chapters(book)
+    $('#rail div').innerHTML = pages.map(() => '<i></i>').join('')
     history.replaceState(null, '', urlFor(book))
     $('#cover').hidden = true
     $('#reader').hidden = false
@@ -145,42 +149,118 @@ $('#travel').onsubmit = (e) => {
   e.preventDefault()
   openBook()
 }
-$('#demo').onclick = () => openBook(true)
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+function bindCurve(paper) {
+  const slider = paper.querySelector('.curve input')
+  if (!slider) return
+  const dots = paper.querySelectorAll('.curve circle')
+  let selected
+  slider.oninput = () => {
+    const index = slider.valueAsNumber
+    const race = book.rounds[index - 1]
+    const delta = race && race.rating - race.old
+    const label = race
+      ? `${date(race.time)} · ${race.name}　${race.rating} (${delta > 0 ? '+' : ''}${delta})`
+      : `赛前起点 · ${book.initial}`
+    selected?.classList.remove('selected')
+    selected = dots[index]
+    selected.classList.add('selected')
+    paper.querySelector('.curve output').textContent = label
+    slider.setAttribute('aria-valuetext', label)
+  }
+  slider.oninput()
+}
 function show(i) {
   if (!book || i < 0 || i >= pages.length) return
+  $('#toast').hidden = true
   popup.close()
+  const spread = $('#spread')
+  if (spread.firstElementChild && current === i) return
+  const direction = current > i ? -1 : 1
+  const previous = spread.firstElementChild
+  const oldBounds = previous?.getBoundingClientRect()
+  const nav = $('#reader nav')
+  const oldNavY = previous && nav.getBoundingClientRect().top
+  const rail = $('#rail')
+  rail.style.setProperty('--progress', (100 * i) / (pages.length - 1) + '%')
+  Array.from(rail.querySelectorAll('i')).forEach((stop, index) =>
+    stop.classList.toggle('visited', index <= i),
+  )
   const p = pages[i]
   document.body.className =
     'reading ' +
-    (['赛场起伏', '翻过那座山', '不肯放弃的题'].includes(p.title)
+    (['赛场起伏', '翻过那座山', '不肯放弃的题', '开场冲刺', '再见，老朋友'].includes(p.title)
       ? 'sunset'
-      : p.title === '你的生物钟'
+      : ['你的生物钟', '未完待续'].includes(p.title)
         ? 'night'
         : 'day')
-  $('#spread').innerHTML = `<div class="paper ${current > i ? 'backward' : ''}">
+  spread.innerHTML = `<div class="paper">
     <section class="words">
-    <div class="station">${book.demo ? '示例 · ' : ''}${book.year}　/　${String(i + 1).padStart(2, '0')}　${p.title}</div>
+    <div class="station">${book.year}　/　${String(i + 1).padStart(2, '0')}　${p.title}</div>
     <h2 tabindex="-1">${p.heading}</h2>
     ${p.body}
     ${p.action ? `<button class="link" data-action="details">${p.action} <svg><use href="#next"/></svg></button>` : ''}
     </section><aside>${p.art}</aside></div>`
   current = i
+  bindCurve(spread.firstElementChild)
   $('#menu span').textContent = `${i + 1} / ${pages.length}`
   $('#prev').disabled = !i
   $('#nextPage').disabled = i === pages.length - 1
   const title = $('#spread h2')
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!reducedMotion.matches) {
+    const paper = spread.firstElementChild
+    const ease = 'cubic-bezier(.2,.8,.25,1)'
+    // Keep one outgoing sheet for the turn. Repeated taps discard earlier sheets.
+    if (previous && oldBounds.top >= 0 && window.scrollY < 5) {
+      const bounds = paper.getBoundingClientRect()
+      const navShift = oldNavY - nav.getBoundingClientRect().top
+      if (Math.abs(navShift) > 1)
+        nav.animate([{ transform: `translateY(${navShift}px)` }, { transform: 'none' }], {
+          duration: 440,
+          easing: ease,
+        })
+      previous.getAnimations().forEach((animation) => animation.cancel())
+      previous.inert = true
+      previous.classList.add('departing')
+      previous.style.top = oldBounds.top - bounds.top + 'px'
+      spread.append(previous)
+      const fade = previous.animate(
+        [
+          { opacity: 1, transform: 'none' },
+          {
+            opacity: 0,
+            transform: `translateX(${-direction * 6}%) rotateY(${direction * 8}deg) scale(.97)`,
+          },
+        ],
+        { duration: 310, easing: 'ease-out', fill: 'forwards' },
+      )
+      fade.onfinish = () => previous.remove()
+    }
+    paper.animate(
+      [
+        {
+          opacity: 0,
+          transform: previous
+            ? `translateX(${direction * 9}%) rotateY(${-direction * 13}deg)`
+            : 'translateY(28px) scale(.935)',
+        },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: previous ? 490 : 680, easing: ease },
+    )
     for (const el of title.querySelectorAll('em')) {
       if (!/^\d+$/.test(el.textContent)) continue
       const goal = Number(el.textContent),
         start = performance.now()
       function tick(t) {
-        const progress = Math.max(0, Math.min(1, (t - start) / 850))
+        const progress = Math.max(0, Math.min(1, (t - start) / 630))
         el.textContent = Math.round(goal * (1 - (1 - progress) ** 3))
-        if (progress < 1 && el.isConnected) requestAnimationFrame(tick)
+        if (progress < 1 && paper === spread.firstElementChild) requestAnimationFrame(tick)
       }
       if (goal > 10 && i !== pages.length - 1) {
         el.setAttribute('aria-label', goal)
+        el.classList.add('counting')
+        el.style.setProperty('--digits', String(goal).length)
         requestAnimationFrame(tick)
       }
     }
@@ -213,7 +293,7 @@ document.addEventListener('click', async (e) => {
       return home()
     case 'refresh':
       home()
-      return openBook(false, true)
+      return openBook(true)
     case 'clear':
       try {
         clearCache()
@@ -247,14 +327,19 @@ document.addEventListener('click', async (e) => {
 })
 document.addEventListener('keydown', (e) => {
   if (!book || popup.open || e.altKey || e.ctrlKey || e.metaKey) return
+  if (e.target.matches('input[type=range]') && e.key !== 'Escape') return
   if (e.key === 'ArrowRight') show(current + 1)
   if (e.key === 'ArrowLeft') show(current - 1)
+  if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    show(e.key === 'Home' ? 0 : pages.length - 1)
+  }
   if (e.key === 'Escape') home()
 })
 let touch
 $('#reader').addEventListener(
   'touchstart',
-  (e) => (touch = e.touches.length === 1 ? e.touches[0] : null),
+  (e) => (touch = e.touches.length === 1 && !e.target.closest('input') ? e.touches[0] : null),
   { passive: true },
 )
 $('#reader').addEventListener('touchend', (e) => {
@@ -267,4 +352,4 @@ $('#reader').addEventListener('touchend', (e) => {
 if (query.has('handle')) {
   handle.value = query.get('handle')
   openBook()
-} else if (query.get('demo') === '1') openBook(true)
+}

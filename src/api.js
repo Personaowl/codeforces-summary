@@ -30,9 +30,10 @@ async function request(method, params, signal) {
   }
   throw Error('请求有些频繁，请稍等片刻再试。')
 }
-const prefix = 'owl-report-v1:'
+const prefix = 'owl-report-v2:'
 export function clearCache() {
-  for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key)
+  for (const key of Object.keys(localStorage))
+    if (/^owl-report-v\d+:/.test(key)) localStorage.removeItem(key)
 }
 export async function load(handle, year, signal, notify, refresh = false) {
   const key = prefix + handle.toLowerCase() + ':' + year
@@ -79,6 +80,8 @@ export async function load(handle, year, signal, notify, refresh = false) {
         tags: p.tags || [],
         level: p.rating,
         lang: s.programmingLanguage,
+        // Only official contestant submissions have an eligible race clock.
+        elapsed: s.author?.participantType === 'CONTESTANT' ? s.relativeTimeSeconds : undefined,
         verdict: s.verdict || 'TESTING',
       })
     }

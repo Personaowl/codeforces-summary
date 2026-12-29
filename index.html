@@ -21,9 +21,6 @@
         <circle cx="12" cy="7" r="4" />
         <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
       </symbol>
-      <symbol id="book" viewBox="0 0 24 24">
-        <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
-      </symbol>
       <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
       <symbol id="music" viewBox="0 0 24 24">
         <path d="M9 18V6l12-3v12M9 10l12-3" />
@@ -93,9 +90,6 @@
           <button class="primary" type="submit">
             开启年度旅程 <svg><use href="#plane" /></svg>
           </button>
-          <button type="button" class="sample" id="demo">
-            <svg><use href="#book" /></svg>先看示例报告<svg><use href="#chevron" /></svg>
-          </button>
         </form>
         <div id="loading" role="status" hidden>
           <div class="track"><img src="./assets/train.svg" alt="" /></div>
@@ -105,6 +99,10 @@
       </section>
     </main>
     <main id="reader" hidden>
+      <div id="rail" aria-hidden="true">
+        <div></div>
+        <img src="./assets/train.svg" alt="" />
+      </div>
       <article id="spread"></article>
       <nav aria-label="翻页">
         <button id="prev" class="round" aria-label="上一页">

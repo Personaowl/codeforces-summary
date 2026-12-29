@@ -12,6 +12,8 @@ test('page through later years, deduplicate, stop at boundary and use cache', as
   const record = (id, time) => ({
     id,
     creationTimeSeconds: time,
+    author: { participantType: id === 1000 ? 'CONTESTANT' : 'PRACTICE' },
+    relativeTimeSeconds: 60,
     problem: { index: 'A', contestId: 42, name: 'One' },
   })
   const mock = t.mock.method(globalThis, 'fetch', async (url) => {
@@ -30,6 +32,8 @@ test('page through later years, deduplicate, stop at boundary and use cache', as
   const args = ['owl', 2026, new AbortController().signal, () => {}]
   const d = await load(...args)
   assert.equal(d.submissions.length, 1000)
+  assert.equal(d.submissions[0].elapsed, undefined)
+  assert.equal(d.submissions.at(-1).elapsed, 60)
   assert.equal((await load(...args)).submissions.length, 1000)
   assert.equal(mock.mock.callCount(), 4)
 })

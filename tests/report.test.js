@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { summarize, start, example, validHandle } from '../src/data.js'
+import { summarize, start, validHandle } from '../src/data.js'
 import { chapters } from '../src/story.js'
 
 const base = { year: 2026, handle: 'sample', submissions: [], ratings: [] }
@@ -46,8 +46,53 @@ test('rating starts before first round and stops before next year', () => {
   })
   assert.deepEqual([d.initial, d.end, d.rounds.length, d.best.rating], [1700, 1670, 2, 1670])
 })
-test('example covers full journey', () => {
-  assert.equal(chapters(summarize(example(2026))).length, 9)
+test('handle validation', () => {
   assert.equal(validHandle('a_b.0-z'), true)
   assert.equal(validHandle('a;other'), false)
+})
+test('first AC per problem, cross-day attempts, daily record and unfinished bookmarks', () => {
+  const t = start(2026)
+  const d = summarize({
+    ...base,
+    submissions: [
+      entry(t, 1, 'WRONG_ANSWER'),
+      entry(t + 86470, 2),
+      entry(t + 86471, 3),
+      { ...entry(t + 86489, 4), index: 'B' },
+      { ...entry(t + 94000, 5, 'WRONG_ANSWER'), index: 'C' },
+      { ...entry(t + 95000, 6, 'TESTING'), index: 'D' },
+    ].reverse(),
+  })
+  assert.equal(d.clean.length, 1)
+  assert.equal(d.retries.length, 1)
+  assert.equal(d.harvest.length, 2)
+  assert.equal(d.returns[0].ac - d.returns[0].time, 86470)
+  assert.deepEqual(
+    d.waiting.map((q) => q.index),
+    ['C'],
+  )
+  const pages = chapters(d)
+  for (const title of ['满载而归', '一发命中', '再见，老朋友', '未完待续'])
+    assert.ok(pages.some((p) => p.title === title))
+  for (const page of pages)
+    assert.doesNotMatch(JSON.stringify(page) + (page.details?.() || ''), /<script>|NaN|undefined/)
+})
+test('contest clock ignores failed submissions and takes one fastest AC per contest', () => {
+  const t = start(2026)
+  const d = summarize({
+    ...base,
+    submissions: [
+      { ...entry(t, 1, 'WRONG_ANSWER'), elapsed: 6 },
+      { ...entry(t + 12, 2), elapsed: 12 },
+      { ...entry(t + 15, 3), elapsed: 15, index: 'B' },
+      { ...entry(t + 29, 4), elapsed: 0, contest: 3 },
+      { ...entry(t + 40, 5), elapsed: 2147483647, contest: 4 },
+      entry(t + 44, 6),
+    ],
+  })
+  assert.deepEqual(
+    d.starts.map((q) => q.elapsed),
+    [0, 12],
+  )
+  assert.match(chapters(d).find((p) => p.title === '开场冲刺').heading, /0 秒/)
 })

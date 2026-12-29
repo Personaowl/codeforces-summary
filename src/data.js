@@ -16,7 +16,7 @@ function tally(list) {
 const top = (list, score) =>
   list.reduce((best, item) => (!best || score(item) > score(best) ? item : best), null)
 
-export function summarize({ handle, year, submissions, ratings, demo, saved }) {
+export function summarize({ handle, year, submissions, ratings, saved }) {
   const inYear = (t) => t >= start(year) && t < start(year + 1)
   const entries = submissions
     .filter((s) => inYear(s.time))
@@ -29,6 +29,7 @@ export function summarize({ handle, year, submissions, ratings, demo, saved }) {
     last,
     streakEnd
   const problems = new Map()
+  const openers = new Map()
   for (const s of entries) {
     const iso = stamp(s.time)
     hours[+iso.slice(11, 13)]++
@@ -45,12 +46,34 @@ export function summarize({ handle, year, submissions, ratings, demo, saved }) {
     const key = JSON.stringify([s.set, s.contest, s.index, s.contest ? null : s.name])
     if (!problems.has(key)) problems.set(key, { ...s, attempts: [], ac: null })
     const p = problems.get(key)
+    p.lastTry = s.time
+    if (
+      s.verdict === 'OK' &&
+      Number.isInteger(s.contest) &&
+      Number.isInteger(s.elapsed) &&
+      s.elapsed >= 0 &&
+      s.elapsed < 2147483647
+    ) {
+      const previous = openers.get(s.contest)
+      if (!previous || s.elapsed < previous.elapsed) openers.set(s.contest, s)
+    }
     if (!p.ac) {
       p.attempts.push(s.verdict)
       if (s.verdict === 'OK') p.ac = s.time
     }
   }
   const solved = [...problems.values()].filter((p) => p.ac).sort((a, b) => a.ac - b.ac)
+  const clean = solved.filter((p) => p.attempts.length === 1)
+  const retries = solved.filter((p) => p.attempts.length > 1)
+  const waiting = [...problems.values()]
+    .filter((p) => !p.ac && p.attempts.some((v) => !['TESTING', 'SKIPPED'].includes(v)))
+    .sort((a, b) => b.attempts.length - a.attempts.length || b.lastTry - a.lastTry)
+  const returns = retries
+    .filter((p) => day(p.time) !== day(p.ac))
+    .sort((a, b) => b.ac - b.time - (a.ac - a.time))
+  const busiest = tally(solved.map((p) => day(p.ac)))[0]?.[0]
+  const harvest = solved.filter((p) => day(p.ac) === busiest)
+  const starts = [...openers.values()].sort((a, b) => a.elapsed - b.elapsed)
   const tags = tally(solved.flatMap((p) => p.tags.filter((t) => !t.startsWith('*'))))
   const verdicts = tally(entries.map((s) => s.verdict))
   const languages = tally(entries.map((s) => s.lang))
@@ -69,7 +92,12 @@ export function summarize({ handle, year, submissions, ratings, demo, saved }) {
   return {
     handle,
     year,
-    demo,
+    clean,
+    retries,
+    waiting,
+    returns,
+    harvest,
+    starts,
     saved,
     total: entries.length,
     first: entries[0],
@@ -95,65 +123,4 @@ export function summarize({ handle, year, submissions, ratings, demo, saved }) {
     tried: problems.size,
     acs: verdicts.find(([v]) => v === 'OK')?.[1] || 0,
   }
-}
-
-// Deterministic, local example. Never substituted for missing API results.
-export function example(year) {
-  const submissions = [],
-    ratings = []
-  const names = [
-    'Seaside Express',
-    'Paper Planes',
-    'Summer Rain',
-    'Mountain Lights',
-    'Starry Night',
-    'Sunflowers',
-  ]
-  const tags = ['dp', 'math', 'greedy', 'graphs', 'binary search', 'strings', 'implementation', 'trees']
-  let seed = 52
-  function rand(n) {
-    seed = (seed * 16807) % 2147483647
-    return seed % n
-  }
-  for (let i = 0; i < 328; i++) {
-    const t = start(year) + (rand(360) * 24 + rand(18) + 6) * 3600 + rand(3000)
-    const p = {
-      time: t,
-      name: names[i % 6] + ' ' + (1 + Math.floor(i / 6)),
-      contest: 1000 + i,
-      index: 'ABCDEF'[i % 6],
-      level: 800 + rand(15) * 100,
-      tags: [tags[rand(8)], tags[rand(4) + 4]],
-      lang: rand(6) ? 'C++20' : 'Python 3',
-    }
-    p.tags = [...new Set(p.tags)]
-    const attempts = i === 12 ? 11 : rand(4)
-    if (i === 12) {
-      p.name = 'Midnight Train'
-      p.time = start(year) + (154 * 24 + 23) * 3600 + 2400
-    }
-    for (let j = 0; j <= attempts; j++)
-      submissions.push({
-        ...p,
-        id: submissions.length + 1,
-        time: p.time + j * 300,
-        verdict: j === attempts && i % 7 ? 'OK' : rand(4) ? 'WRONG_ANSWER' : 'TIME_LIMIT_EXCEEDED',
-      })
-  }
-  let old = 1348
-  const series = [
-    1410, 1392, 1477, 1503, 1455, 1546, 1623, 1602, 1588, 1694, 1746, 1731, 1755, 1804, 1786, 1863, 1927,
-    1905,
-  ]
-  series.forEach((rating, i) => {
-    ratings.push({
-      old,
-      rating,
-      time: start(year) + (i * 20 + 9) * 86400,
-      rank: 220 + rand(1600),
-      name: 'Example Round #' + (i + 1),
-    })
-    old = rating
-  })
-  return { year, handle: 'OwlExpress', demo: true, submissions, ratings }
 }
