@@ -1,4 +1,5 @@
 import { date, clock } from './data.js'
+import { ranks, rankAt, ratingStops, score } from './rating.js'
 
 export const esc = (s) =>
   String(s)
@@ -64,17 +65,22 @@ function bars(counts, unit) {
 function curve(d) {
   const values = [d.initial, ...d.rounds.map((r) => r.rating)]
   const min = Math.min(...values),
-    range = Math.max(...values) - min || 1
+    max = Math.max(...values),
+    range = max - min || 1
   const points = values.map((v, i) => [
     10 + (i * 440) / (values.length - 1),
-    145 - (127 * (v - min)) / range,
+    max === min ? 82 : 145 - (127 * (v - min)) / range,
   ])
   const line = points.map((p) => p.join(',')).join(' ')
-  return `<div class="curve"><div>${d.initial} <span>→</span> ${d.end}</div>
+  const gradient = ratingStops(min, max)
+    .map(([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`)
+    .join('')
+  return `<div class="curve"><div>${score(d.initial, d.initial === 0)} <span class="rating-arrow">→</span> ${score(d.end)}</div>
     <svg viewBox="0 0 460 170" role="img" aria-label="评分从 ${d.initial} 变为 ${d.end}">
-    <path fill="currentColor" opacity=".1" stroke="none" d="M10 165 L${line} L450 165 Z"/>
-    <polyline points="${line}" pathLength="1" stroke-width="4"/>
-    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${points.length > 50 ? 2 : 5}" fill="white"><title>${values[i]}</title></circle>`).join('')}</svg>
+    <defs><linearGradient id="ratingLine" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="145" y2="18">${gradient}</linearGradient></defs>
+    <path fill="url(#ratingLine)" opacity=".09" stroke="none" d="M10 165 L${line} L450 165 Z"/>
+    <polyline points="${line}" pathLength="1" stroke-width="4" stroke="url(#ratingLine)"/>
+    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${points.length > 50 ? 2 : 5}" stroke="${rankAt(values[i]).color}" fill="white"><title>${values[i]} · ${i === 0 && !d.initial ? 'Unrated' : rankAt(values[i]).name}</title></circle>`).join('')}</svg>
     <input aria-label="沿着评分曲线回看比赛" type="range" min="0" max="${values.length - 1}" value="${values.length - 1}">
     <output></output></div>`
 }
@@ -129,28 +135,17 @@ function calendar(d) {
 }
 
 function milestone(rounds) {
-  const ranks = [
-    [3000, 'Legendary Grandmaster'],
-    [2600, 'International Grandmaster'],
-    [2400, 'Grandmaster'],
-    [2300, 'International Master'],
-    [2100, 'Master'],
-    [1900, 'Candidate Master'],
-    [1600, 'Expert'],
-    [1400, 'Specialist'],
-    [1200, 'Pupil'],
-  ]
-  for (const [cutoff, rank] of ranks) {
+  for (const { min: cutoff, name: rank, color } of [...ranks].reverse()) {
     const hit = rounds.find((r) => r.old < cutoff && r.rating >= cutoff)
     if (hit)
       return (
         '<p>' +
         date(hit.time) +
         '，你的 Rating 从 ' +
-        hit.old +
+        score(hit.old, hit.old === 0) +
         ' 升至 ' +
-        hit.rating +
-        '，跨过了 <strong>' +
+        score(hit.rating) +
+        `，跨过了 <strong class="score" style="--rank:${color}">` +
         rank +
         '</strong> 的分数线。</p>'
       )
@@ -243,7 +238,7 @@ export function chapters(d) {
     add(
       '一发命中',
       `有 <em>${d.clean.length}</em> 道题，<br>一次就过了。`,
-      `<p>这一年你解出了 ${solved.length} 道题。其中 <strong>${rate(d.clean.length,solved.length)}</strong> 的题，第一次提交就亮了绿灯。</p>
+      `<p>这一年你解出了 ${solved.length} 道题。其中 <strong>${rate(d.clean.length, solved.length)}</strong> 的题，第一次提交就亮了绿灯。</p>
       <p>${hardest.level ? `其中难度最高的是 ${problem(hardest)}，难度 <strong>${hardest.level}</strong>。` : `第一道是 ${date(hardest.ac)} 的 ${problem(hardest)}。`}</p>`,
       dial(d.clean.length / solved.length, rate(d.clean.length, solved.length), '年内首投通过占比'),
       '查看一次通过的题目',
@@ -344,7 +339,7 @@ export function chapters(d) {
         milestone(rounds) +
         stats([
           [diff(d.end - d.initial), '净变化'],
-          [Math.max(d.initial, d.peak.rating), '年度最高分'],
+          [score(Math.max(d.initial, d.peak.rating)), '年度最高分'],
           ['#' + Math.min(...rounds.map((r) => r.rank)), '最好名次'],
         ]),
       curve(d),
@@ -353,7 +348,7 @@ export function chapters(d) {
         rows(
           rounds.map((r) => [
             date(r.time) + ' · ' + link('contest/' + Number(r.contest), esc(r.name)) + ' · #' + r.rank,
-            r.rating + ' (' + diff(r.rating - r.old) + ')',
+            `${score(r.old, r.old === 0)} → ${score(r.rating)} <span class="delta">(${diff(r.rating - r.old)})</span>`,
           ]),
         ),
     )

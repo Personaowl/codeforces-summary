@@ -1,3 +1,5 @@
+import { rankAt } from './rating.js'
+
 export async function poster(d) {
   const img = new Image()
   img.src = './assets/coast.webp'
@@ -57,13 +59,26 @@ export async function poster(d) {
   ctx.moveTo(70, 1340)
   ctx.lineTo(1010, 1340)
   ctx.stroke()
-  print(
-    d.rounds.length ? `Rating    ${d.initial}   →   ${d.end}` : '下一站，去遇见新的题目吧。',
-    540,
-    1434,
-    44,
-    red,
-  )
+  if (d.rounds.length) {
+    print('Rating', 305, 1434, 44)
+    print('→', 625, 1434, 44)
+    for (const [v, x] of [
+      [d.initial, 485],
+      [d.end, 765],
+    ]) {
+      const { first, color } = rankAt(v)
+      const text = String(v)
+      if (!first) print(text, x, 1434, 48, color)
+      else {
+        ctx.textAlign = 'left'
+        ctx.font = 'bold 48px "Microsoft YaHei", sans-serif'
+        const left = x - ctx.measureText(text).width / 2
+        print(text[0], left, 1434, 48, first)
+        print(text.slice(1), left + ctx.measureText(text[0]).width, 1434, 48, color)
+        ctx.textAlign = 'center'
+      }
+    }
+  } else print('下一站，去遇见新的题目吧。', 540, 1434, 44, red)
   const a = document.createElement('a')
   a.download = `Codeforces-${d.handle}-${d.year}.png`
   a.href = canvas.toDataURL('image/png')

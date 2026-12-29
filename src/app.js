@@ -2,6 +2,7 @@ import { currentYear, validHandle, summarize, date } from './data.js'
 import { load, clearCache } from './api.js'
 import { chapters } from './story.js'
 import { poster } from './poster.js'
+import { rankAt, score } from './rating.js'
 
 const $ = (s) => document.querySelector(s)
 const year = $('#year'),
@@ -159,14 +160,19 @@ function bindCurve(paper) {
     const index = slider.valueAsNumber
     const race = book.rounds[index - 1]
     const delta = race && race.rating - race.old
-    const label = race
-      ? `${date(race.time)} · ${race.name}　${race.rating} (${delta > 0 ? '+' : ''}${delta})`
-      : `赛前起点 · ${book.initial}`
+    const value = race?.rating ?? book.initial
+    const rank = rankAt(value)
+    const name = !race && !value ? 'Unrated' : rank.name
+    const label = race ? `${date(race.time)} · ${race.name}` : '赛前起点'
+    const change = race ? ` (${delta > 0 ? '+' : ''}${delta})` : ''
     selected?.classList.remove('selected')
     selected = dots[index]
     selected.classList.add('selected')
-    paper.querySelector('.curve output').textContent = label
-    slider.setAttribute('aria-valuetext', label)
+    const output = paper.querySelector('.curve output')
+    output.innerHTML = `<span class="rank-line">${score(value, !race && !value)} · ${name}${change}</span>`
+    output.append(label)
+    slider.style.accentColor = rank.color
+    slider.setAttribute('aria-valuetext', `${label} ${value} ${name}${change}`)
   }
   slider.oninput()
 }
