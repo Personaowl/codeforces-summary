@@ -12,7 +12,7 @@
 
 ## 使用说明
 
-1. 打开[算法手记](https://cf.whutacm-training.top/)，输入 Codeforces 用户名，选择统计年份，点击「开启年度旅程」。
+1. 打开[算法手记](https://personaowl.github.io/codeforces-summary/)，输入 Codeforces 用户名，选择统计年份，点击「开启年度旅程」。
 2. 使用左右方向键、屏幕滑动或翻页按钮切换章节。点击页码打开目录，点击左上角的 Codeforces 标识返回首页。
 3. 在各章节查看统计明细，在末页导出海报或复制分享链接。
 
