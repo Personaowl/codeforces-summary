@@ -1,5 +1,7 @@
 # 算法手记 · Codeforces 年度报告
 
+项目已部署到 GitHub Pages，可直接访问 [**https://personaowl.github.io/codeforces-summary/**](https://personaowl.github.io/codeforces-summary/) 生成年度报告。
+
 算法手记是一款基于 Codeforces 公开数据的年度统计工具。输入用户名（Handle）并选择年份，即可生成个人年度报告，查看提交记录、解题情况、参赛表现及 Rating 变化。
 
 ## 主要功能
